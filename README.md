@@ -1,4 +1,12 @@
-# plamo-2-translator
+<p align="center"><img src="docs/assets/banner.png" alt="plamo-2-translator: Translate English text to polite Japanese with a PLaMo-2 server" width="880"></p>
+
+<p align="center"><strong>Translate English text to polite Japanese with a PLaMo-2 server</strong></p>
+
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/clojure-plamo-2-translator" alt="License"></a> <a href="https://github.com/conao3/clojure-plamo-2-translator/stargazers"><img src="https://img.shields.io/github/stars/conao3/clojure-plamo-2-translator?style=flat" alt="GitHub stars"></a></p>
+
+<p align="center"><a href="#installation">Installation</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
+
+<h1>plamo-2-translator</h1>
 
 A lightweight Clojure CLI tool for English to Japanese translation powered by PLaMo-2.
 
