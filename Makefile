@@ -30,6 +30,10 @@ update:
 clean:
 	rm -rf target
 
+.PHONY: test
+test:
+	clojure -M:test
+
 .PHONY: jar
 jar: target/$(NAME).jar
 

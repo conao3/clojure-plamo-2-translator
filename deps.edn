@@ -6,7 +6,9 @@
   org.clojure/tools.cli {:mvn/version "1.4.256"}}
 
  :aliases
- {:build {:deps {io.github.clojure/tools.build {:git/tag "v0.10.14" :git/sha "1176afd"}
+ {:test {:extra-paths ["test"]
+         :main-opts ["-m" "plamo-2-translator.plamo-2-translator-test"]}
+  :build {:deps {io.github.clojure/tools.build {:git/tag "v0.10.14" :git/sha "1176afd"}
                  slipset/deps-deploy {:mvn/version "0.2.5"}}
           :ns-default build
           :build/project {:lib com.github.conao3/plamo-2-translator

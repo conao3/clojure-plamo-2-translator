@@ -32,35 +32,44 @@ clojure -T:build uber
 
 ## Usage
 
-Basic usage with a local server:
+Pipe English text into the CLI. The default server is `http://localhost:8080`:
 
 ```bash
-echo "Hello, world!" | java -jar target/plamo-2-translator-standalone.jar http://localhost:8080
+printf '%s\n' 'Hello, world!' | java -jar target/plamo-2-translator-standalone.jar
 ```
 
-Or run directly with Clojure:
+Pass a server as a positional URL or use `-s` / `--server`. If your server
+requires a model identifier, pass `-m` / `--model`:
 
 ```bash
-echo "Hello, world!" | clojure -M -m plamo-2-translator.plamo-2-translator http://localhost:8080
+clojure -M -m plamo-2-translator.plamo-2-translator \
+  --server http://localhost:8080 --model YOUR_MODEL < input.txt > translation.txt
 ```
 
-The tool accepts input from stdin and streams the translated output in real-time.
+Use `--help` for all options. A server URL is a base URL: the CLI appends
+`/v1/chat/completions`. The model is omitted from the request unless specified,
+so servers that pick their own default still work.
 
 ## How It Works
 
-1. Reads English text from standard input
-2. Sends the text to a PLaMo-2 server via the OpenAI-compatible API
-3. Streams the Japanese translation back to stdout as it's generated
+The CLI reads the complete input from stdin and sends it in one request to the
+server's OpenAI-compatible streaming chat-completions endpoint. Provide a
+server you trust: it receives the full input. Empty or whitespace-only input
+makes no request.
+
+Only translation text is written to stdout, with no added newline. HTTP,
+connection, and response errors are reported on stderr with a nonzero exit
+status. If a stream fails after yielding text, stdout may already contain a
+partial translation.
 
 ## Development
 
-Run tests and build:
-
 ```bash
-# Build JAR
-clojure -T:build jar
+# Run tests against mocked HTTP responses; no translation server needed
+clojure -M:test
 
-# Build standalone uberjar
+# Build the library JAR and standalone uberjar
+clojure -T:build jar
 clojure -T:build uber
 ```
 
