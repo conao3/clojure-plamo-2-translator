@@ -4,7 +4,8 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is run-tests testing]]
             [plamo-2-translator.plamo-2-translator :as translator])
-  (:import (java.io BufferedReader IOException StringReader StringWriter)))
+  (:import (java.io BufferedReader InputStreamReader IOException StringReader StringWriter)
+           (java.net InetAddress ServerSocket)))
 
 (defn- invoke [entry args input post]
   (let [stdout (StringWriter.)
@@ -148,6 +149,58 @@
   (testing "missing response body"
     (is (= {:status 1 :stdout "" :stderr "The server returned no translation events.\n"}
            (invoke #'translator/run-cli [] "Hello" (fn [& _] {:status 200}))))))
+
+(defn- start-daemon! [f]
+  (doto (Thread. ^Runnable f)
+    (.setDaemon true)
+    (.start)))
+
+(defn- invoke-with-open-response
+  "Run the CLI against a loopback server that sends one chunk and then keeps the
+  chunked response open. Return ::timeout if the CLI does not finish."
+  [status-line chunk]
+  (with-open [server (ServerSocket. 0 1 (InetAddress/getLoopbackAddress))]
+    (let [done (promise)
+          result (promise)
+          url (str "http://127.0.0.1:" (.getLocalPort server))]
+      (start-daemon!
+       (fn []
+         (with-open [socket (.accept server)]
+           (let [reader (BufferedReader. (InputStreamReader. (.getInputStream socket) "UTF-8"))
+                 headers (doall (take-while seq (line-seq reader)))
+                 length (some #(some-> (re-matches #"(?i)content-length: (\d+)" %) second parse-long)
+                              headers)
+                 body (.getBytes ^String chunk "UTF-8")]
+             (dotimes [_ length]
+               (.read reader))
+             (doto (.getOutputStream socket)
+               (.write (.getBytes (str "HTTP/1.1 " status-line "\r\n"
+                                       "Content-Type: text/event-stream\r\n"
+                                       "Transfer-Encoding: chunked\r\n\r\n"
+                                       (Long/toHexString (alength body)) "\r\n")
+                                  "UTF-8"))
+               (.write body)
+               (.write (.getBytes "\r\n" "UTF-8"))
+               (.flush))
+             @done))))
+      (start-daemon!
+       #(deliver result (invoke #'translator/run-cli [url] "Hello" http/post)))
+      (try
+        (deref result 10000 ::timeout)
+        (finally
+          (deliver done true))))))
+
+(deftest finished-requests-do-not-wait-for-the-server-to-end-the-response
+  (doseq [[status-line chunk expected]
+          [["200 OK" (str (content-line "こんにちは") "\n\ndata: [DONE]\n\n")
+            {:status 0 :stdout "こんにちは" :stderr ""}]
+           ["200 OK" "data: {\"error\":{\"message\":\"private response fixture\"}}\n\n"
+            {:status 1 :stdout ""
+             :stderr "The server reported an error in the translation stream.\n"}]
+           ["503 Service Unavailable" "private response fixture"
+            {:status 1 :stdout "" :stderr "Translation server returned HTTP 503.\n"}]]]
+    (testing (str status-line " " (pr-str chunk))
+      (is (= expected (invoke-with-open-response status-line chunk))))))
 
 (defn -main [& _]
   (let [{:keys [fail error]} (run-tests 'plamo-2-translator.plamo-2-translator-test)]

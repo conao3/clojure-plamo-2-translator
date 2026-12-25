@@ -4,7 +4,8 @@
             [clojure.string :as str]
             [clojure.tools.cli :refer [parse-opts]])
   (:import (java.io Closeable IOException)
-           (java.net URI URISyntaxException))
+           (java.net URI URISyntaxException)
+           (org.apache.http.client.methods HttpUriRequest))
   (:gen-class))
 
 (def ^:private default-server "http://localhost:8080")
@@ -35,6 +36,7 @@
    :content-type :json
    :headers {"Accept" "text/event-stream"}
    :throw-exceptions false
+   :save-request true
    :body (json/write-str
           (cond-> {:stop ["<|plamo:op|>"]
                    :stream true
@@ -80,8 +82,17 @@
       (when-not seen-event?
         (throw (ex-info "The server returned no translation events." {}))))))
 
+(defn- close-response! [{:keys [request body]}]
+  ;; Closing a chunked body reads it to the end. Abort the request first so that
+  ;; a server that keeps the response open cannot block the CLI.
+  (some-> ^HttpUriRequest (:http-req request) .abort)
+  (when body
+    (try
+      (.close ^Closeable body)
+      (catch IOException _))))
+
 (defn- translate! [server-url model text]
-  (let [{:keys [status body]}
+  (let [{:keys [status body] :as response}
         (try
           (http/post (endpoint server-url) (request-options text model))
           (catch Exception e
@@ -93,8 +104,7 @@
         (throw (ex-info "The server returned no translation events." {})))
       (write-translation! body)
       (finally
-        (when body
-          (.close ^Closeable body))))))
+        (close-response! response)))))
 
 (defn- print-errors! [errors]
   (binding [*out* *err*]
