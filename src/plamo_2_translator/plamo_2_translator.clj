@@ -28,8 +28,11 @@
    ["-m" "--model MODEL" "Optional model identifier"]
    ["-h" "--help" "Show usage information"]])
 
-(defn- endpoint [server-url]
-  (str (str/replace server-url #"/+$" "") "/v1/chat/completions"))
+(defn- endpoint [^String server-url]
+  (loop [end (.length server-url)]
+    (if (and (pos? end) (= \/ (.charAt server-url (dec end))))
+      (recur (dec end))
+      (str (subs server-url 0 end) "/v1/chat/completions"))))
 
 (defn- request-options [text model]
   {:as :reader
@@ -60,6 +63,8 @@
       (throw (ex-info "Invalid event in the translation stream." {})))
     (when (get event "error")
       (throw (ex-info "The server reported an error in the translation stream." {})))
+    (when (and (contains? event "choices") (not (vector? (get event "choices"))))
+      (throw (ex-info "Invalid choices in the translation stream." {})))
     (when (some? content)
       (when-not (string? content)
         (throw (ex-info "Invalid content in the translation stream." {})))

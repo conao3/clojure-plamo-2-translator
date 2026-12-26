@@ -74,6 +74,8 @@
 (deftest server-and-model-options
   (doseq [[args expected-url expected-model]
           [[[] "http://localhost:8080/v1/chat/completions" nil]
+           [["https://translator.example/a//b///"]
+            "https://translator.example/a//b/v1/chat/completions" nil]
            [["-s" "http://[::1]:8080/path/" "-m" "local/plamo"]
             "http://[::1]:8080/path/v1/chat/completions" "local/plamo"]
            [["--server=https://translator.example" "--model=plamo"]
@@ -117,6 +119,8 @@
            [200 ["data: invalid private response fixture"] "Invalid JSON"]
            [200 ["data: {} {}"] "Invalid JSON"]
            [200 ["data: null"] "Invalid event"]
+           [200 ["data: {\"choices\":123}"] "Invalid choices"]
+           [200 ["data: {\"choices\":123}" "data: [DONE]"] "Invalid choices"]
            [200 ["data: {\"error\":{\"message\":\"private response fixture\"}}"]
             "reported an error"]
            [200 ["data: {\"choices\":[{\"delta\":{\"content\":1}}]}"] "Invalid content"]
@@ -159,7 +163,7 @@
   "Run the CLI against a loopback server that sends one chunk and then keeps the
   chunked response open. Return ::timeout if the CLI does not finish."
   [status-line chunk]
-  (with-open [server (ServerSocket. 0 1 (InetAddress/getLoopbackAddress))]
+  (with-open [server (ServerSocket. 0 1 (InetAddress/getByName "127.0.0.1"))]
     (let [done (promise)
           result (promise)
           url (str "http://127.0.0.1:" (.getLocalPort server))]

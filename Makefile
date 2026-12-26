@@ -34,10 +34,12 @@ clean:
 test:
 	clojure -M:test
 
+BUILD_INPUTS := deps.edn build.clj $(shell find $(wildcard src resources) -type f)
+
 .PHONY: jar
 jar: target/$(NAME).jar
 
-target/$(NAME).jar:
+target/$(NAME).jar: $(BUILD_INPUTS)
 	clojure -T:build jar
 
 .PHONY: deploy
@@ -47,7 +49,7 @@ deploy:
 .PHONY: uber
 uber: target/$(NAME)-standalone.jar
 
-target/$(NAME)-standalone.jar:
+target/$(NAME)-standalone.jar: $(BUILD_INPUTS)
 	clojure -T:build uber
 
 .PHONY: native
