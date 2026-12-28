@@ -1,5 +1,5 @@
 {
-  description = "sample-clojure-make-git";
+  description = "Translate English text to polite Japanese with a PLaMo-2 server";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
